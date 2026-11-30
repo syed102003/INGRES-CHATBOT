@@ -21,9 +21,6 @@ const getExtractionColor = (stage) => {
   return '#ef4444';
 };
 
-/**
- * Custom tooltip for extraction charts — shows category alongside value.
- */
 const ExtractionTooltip = ({ active, payload, label }) => {
   if (!active || !payload || !payload.length) return null;
   const val = payload[0].value;
@@ -40,7 +37,6 @@ const ChartDisplay = ({ chartData }) => {
 
   const { type } = chartData;
 
-  // ── Rainfall bar chart ────────────────────────────────────────────────────
   if (type === 'rainfall') {
     const data = chartData.data || [];
     return (
@@ -63,7 +59,6 @@ const ChartDisplay = ({ chartData }) => {
     );
   }
 
-  // ── Extraction stage bar chart ────────────────────────────────────────────
   if (type === 'extraction') {
     const data = chartData.data || [];
     return (
@@ -88,7 +83,6 @@ const ChartDisplay = ({ chartData }) => {
             </Bar>
           </BarChart>
         </ResponsiveContainer>
-        {/* CGWB Legend */}
         <div className="chart-legend">
           <span style={{ color: '#10b981' }}>🟢 Safe ≤70%</span>
           <span style={{ color: '#f59e0b' }}>🟡 Semi-Critical 70–90%</span>
@@ -99,13 +93,11 @@ const ChartDisplay = ({ chartData }) => {
     );
   }
 
-  // ── Comparison chart (dual-axis: rainfall + extraction separate) ──────────
   if (type === 'comparison') {
     const data = chartData.data || [];
     return (
       <div className="chart-container">
         <h4>📊 Groundwater Comparison</h4>
-        {/* Rainfall */}
         <p className="chart-subtitle">🌧️ Rainfall (mm)</p>
         <ResponsiveContainer width="100%" height={200}>
           <BarChart data={data} margin={{ top: 5, right: 20, left: 10, bottom: 5 }}>
@@ -116,7 +108,6 @@ const ChartDisplay = ({ chartData }) => {
             <Bar dataKey="rainfall" name="Rainfall (mm)" fill="#667eea" radius={[4, 4, 0, 0]} />
           </BarChart>
         </ResponsiveContainer>
-        {/* Extraction */}
         <p className="chart-subtitle" style={{ marginTop: '12px' }}>📊 Extraction Stage (%)</p>
         <ResponsiveContainer width="100%" height={200}>
           <BarChart data={data} margin={{ top: 5, right: 20, left: 10, bottom: 5 }}>
@@ -137,7 +128,6 @@ const ChartDisplay = ({ chartData }) => {
     );
   }
 
-  // ── State overview: separate rainfall + extraction bars + CGWB donut ──────
   if (type === 'state_overview') {
     const rainfallData   = chartData.rainfall_data   || [];
     const extractionData = chartData.extraction_data || [];
@@ -145,7 +135,6 @@ const ChartDisplay = ({ chartData }) => {
 
     return (
       <div className="chart-container">
-        {/* Rainfall bar */}
         {rainfallData.length > 0 && (
           <>
             <h4>🌧️ Rainfall by District (mm)</h4>
@@ -161,7 +150,6 @@ const ChartDisplay = ({ chartData }) => {
           </>
         )}
 
-        {/* Extraction stage bar */}
         {extractionData.length > 0 && (
           <>
             <h4 style={{ marginTop: '20px' }}>📊 Extraction Stage by District (%)</h4>
@@ -187,7 +175,6 @@ const ChartDisplay = ({ chartData }) => {
           </>
         )}
 
-        {/* CGWB category donut */}
         {cgwbData.length > 0 && (
           <>
             <h4 style={{ marginTop: '20px' }}>🏷️ CGWB Category Distribution</h4>
@@ -217,7 +204,6 @@ const ChartDisplay = ({ chartData }) => {
     );
   }
 
-  // ── CGWB distribution donut (standalone) ─────────────────────────────────
   if (type === 'cgwb_distribution') {
     const data = chartData.data || [];
     return (
@@ -247,7 +233,6 @@ const ChartDisplay = ({ chartData }) => {
     );
   }
 
-  // ── What-If comparison bar ────────────────────────────────────────────────
   if (type === 'whatif_comparison') {
     const data       = chartData.data       || [];
     const thresholds = chartData.thresholds || { safe: 70, semi_critical: 90, critical: 100 };

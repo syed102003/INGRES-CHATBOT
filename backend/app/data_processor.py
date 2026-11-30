@@ -12,22 +12,17 @@ from .database import engine, SessionLocal
 
 logger = logging.getLogger(__name__)
 
-# ─── Assessment Year Detection ────────────────────────────────────────────────
-# Dynamically extracted from the Excel workbook metadata (row 3: Assessment Year).
-# Falls back to 2024-2025 if metadata is absent.
 ASSESSMENT_YEAR: str = "2024-2025"
 ASSESSMENT_YEARS: Tuple[int, ...] = (2024, 2025)
 DATA_SOURCE: str = "INGRES / CGWB (GEC-2024-2025)"
 
 
 def _parse_assessment_years(label: str) -> Tuple[int, ...]:
-    """Extract all 4-digit years from an assessment year label like '2024-2025'."""
     years = tuple(int(y) for y in re.findall(r'(20\d{2})', str(label)))
     return years if years else (2024, 2025)
 
 
 def _detect_assessment_metadata(ws, file_path: str) -> Tuple[str, Tuple[int, ...], str]:
-    """Read Assessment Year from Excel metadata rows (rows 1..7), fallback to filename."""
     for r in range(1, min(8, ws.max_row + 1)):
         key = str(ws.cell(r, 1).value or "").strip().lower()
         val = ws.cell(r, 2).value
@@ -44,7 +39,6 @@ def _detect_assessment_metadata(ws, file_path: str) -> Tuple[str, Tuple[int, ...
 
 
 def get_assessment_metadata() -> Dict[str, object]:
-    """Return current assessment metadata without stale import-time bindings."""
     return {
         "assessment_year": ASSESSMENT_YEAR,
         "assessment_years": ASSESSMENT_YEARS,
@@ -53,10 +47,6 @@ def get_assessment_metadata() -> Dict[str, object]:
 
 
 def clean_numeric(value) -> Optional[float]:
-    """
-    Convert value to float, explicitly preserving valid 0 / 0.0 values.
-    Returns None only when missing, blank, NaN/Inf, or non-numeric.
-    """
     if value is None:
         return None
     if isinstance(value, bool):
@@ -76,14 +66,12 @@ def clean_numeric(value) -> Optional[float]:
 
 
 def _clean_text(value) -> str:
-    """Convert cell value to trimmed string; empty string if None."""
     if value is None:
         return ""
     s = str(value).strip()
     return "" if s.lower() == "nan" else s
 
 
-# Canonical multi-row header paths (row 8 > row 9 > row 10) -> DB column
 HEADER_PATH_TO_FIELD: Dict[Tuple[str, ...], str] = {
     ("S.No", "S.No", "S.No"): "s_no",
     ("STATE", "STATE", "STATE"): "state",
@@ -159,10 +147,6 @@ TEXT_FIELDS = {"s_no", "state", "district", "assessment_unit"}
 
 
 def _resolve_header_columns(ws) -> Tuple[int, Dict[str, int]]:
-    """
-    Resolve merged multi-row headers in the GEC worksheet.
-    Returns (first_data_row_1based, {db_field_name: 0_based_col_idx}).
-    """
     header_top_row = None
     for r in range(1, min(20, ws.max_row + 1)):
         row_texts = [str(ws.cell(r, c).value or "").strip().upper() for c in range(1, min(10, ws.max_column + 1))]
@@ -184,7 +168,6 @@ def _resolve_header_columns(ws) -> Tuple[int, Dict[str, int]]:
         return merged_lookup.get((r, c), ws.cell(r, c).value)
 
     r8, r9, r10 = header_top_row, header_top_row + 1, header_top_row + 2
-    # Data starts after the 3-row header (+ optional blank/sub-row r11)
     first_data_row = header_top_row + 3
     while first_data_row <= ws.max_row:
         st_val = _clean_text(ws.cell(first_data_row, 2).value)
@@ -207,7 +190,7 @@ def _resolve_header_columns(ws) -> Tuple[int, Dict[str, int]]:
         )
         if parts in normalized_targets:
             field_name = normalized_targets[parts]
-            field_to_col[field_name] = c - 1  # 0-based index
+            field_to_col[field_name] = c - 1
 
     missing = REQUIRED_FIELDS - set(field_to_col.keys())
     if missing:
@@ -217,10 +200,6 @@ def _resolve_header_columns(ws) -> Tuple[int, Dict[str, int]]:
 
 
 def ensure_groundwater_columns() -> None:
-    """
-    Ensure all columns defined on GroundwaterData exist in the target DB table
-    (works for both SQLite and PostgreSQL without dropping existing tables).
-    """
     inspector = inspect(engine)
     if not inspector.has_table(GroundwaterData.__tablename__):
         return
@@ -242,11 +221,6 @@ def ensure_groundwater_columns() -> None:
 
 
 def load_ingres_data_to_db(file_path: str = "ingres-data.xlsx") -> int:
-    """
-    Validate and load INGRES Excel data (verified Total columns + sectoral breakdown)
-    into the configured database (SQLite or PostgreSQL).
-    Existing database contents are NOT replaced if workbook validation fails.
-    """
     global ASSESSMENT_YEAR, ASSESSMENT_YEARS, DATA_SOURCE
 
     if not os.path.exists(file_path):
@@ -268,7 +242,6 @@ def load_ingres_data_to_db(file_path: str = "ingres-data.xlsx") -> int:
             state = _clean_text(row_vals[field_to_col["state"]]).upper()
             district = _clean_text(row_vals[field_to_col["district"]]).upper()
 
-            # Skip blank or summary Total rows
             if not state or not district or s_no.lower() == "total":
                 continue
 
@@ -288,7 +261,6 @@ def load_ingres_data_to_db(file_path: str = "ingres-data.xlsx") -> int:
     if not records:
         raise ValueError("Ingestion aborted: 0 valid district records parsed from workbook")
 
-    # Sanity check: ensure Total extraction & extractable are actually populated
     populated_extraction = sum(1 for r in records if r.get("gw_extraction") is not None)
     if populated_extraction == 0:
         raise ValueError("Ingestion aborted: gw_extraction is null for all parsed rows")

@@ -5,9 +5,6 @@ databases:
     plan: free
 
 services:
-  # ──────────────────────────────────────────────
-  # 1. FastAPI Backend
-  # ──────────────────────────────────────────────
   - type: web
     name: ingres-backend
     runtime: python
@@ -20,16 +17,12 @@ services:
         fromDatabase:
           name: ingres-postgres
           property: connectionString
-      # Rasa is disabled — backend's pattern-matching fallback is used instead
       - key: USE_RASA
         value: "false"
       - key: RASA_SERVER_URL
         value: "http://localhost:5005"
     healthCheckPath: /health
 
-  # ──────────────────────────────────────────────
-  # 2. React Frontend (Static Site)
-  # ──────────────────────────────────────────────
   - type: web
     name: ingres-frontend
     runtime: static

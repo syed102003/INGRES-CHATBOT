@@ -1,7 +1,3 @@
-"""
-Pydantic schemas for the Groundwater Diagnostic & Recommendation Module.
-"""
-
 import math
 from typing import Any, Dict, List, Literal, Optional
 from pydantic import BaseModel, Field, field_validator
@@ -41,7 +37,7 @@ class InterventionItem(BaseModel):
     id: str
     title: str
     sector: str
-    relevance: str  # "high" | "moderate" | "preventive"
+    relevance: str
     classification: StatementType = "RECOMMENDATION"
     rationale: str
     supporting_evidence: List[str] = Field(default_factory=list)
@@ -109,7 +105,7 @@ class DiagnosticRequest(BaseModel):
     state: str
     district: str
     scenarios: Optional[List[ScenarioInput]] = None
-    pct_change: Optional[float] = None  # optional uniform What-If % change
+    pct_change: Optional[float] = None
 
     @field_validator("state", "district")
     @classmethod

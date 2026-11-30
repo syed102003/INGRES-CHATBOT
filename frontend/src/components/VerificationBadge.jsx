@@ -1,11 +1,5 @@
 import React from 'react';
 
-/**
- * VerificationBadge — displays ✓ Verified or ⚠ Unverified based on backend response.
- * Props:
- *   verified: bool | null
- *   issues:   string[]
- */
 const VerificationBadge = ({ verified, issues = [] }) => {
   if (verified === null || verified === undefined) return null;
 

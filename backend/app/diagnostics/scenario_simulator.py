@@ -1,12 +1,3 @@
-"""
-Sector-wise What-If Scenario Simulator.
-
-Strictly distinguishes:
-  1. Official CGWB Freshwater (C + NC) extraction & stage calculations
-  2. Total (C + NC + PQ) extraction calculations
-  3. Mathematical scenario outputs vs. practically feasible / validated outcomes
-"""
-
 from typing import Any, Dict, List, Optional, Tuple
 from ..models import GroundwaterData
 from ..whatif import CGWB_SAFE_THRESHOLD, calculate_official_cgwb_metrics, classify_cgwb
@@ -17,17 +8,12 @@ def _sector_cnc_availability(
     record: GroundwaterData,
     official: Dict[str, Any],
 ) -> Tuple[bool, Dict[str, float], str]:
-    """
-    Determine whether exact sector-wise Freshwater (C + NC) data is available
-    and reconciles with official C + NC extraction.
-    """
     fresh_extractable = official.get("fresh_extractable_ham") or 0.0
     fresh_extraction = official.get("fresh_extraction_ham") or 0.0
 
     if fresh_extractable <= 0.0:
         return False, {}, "Freshwater (C + NC) annual extractable resource is missing or <= 0."
 
-    # Check if any C or NC sector data exists
     raw_pairs = [
         ("irrigation", record.extraction_irrigation_c_ham, record.extraction_irrigation_nc_ham, record.extraction_irrigation_ham),
         ("domestic", record.extraction_domestic_c_ham, record.extraction_domestic_nc_ham, record.extraction_domestic_ham),
@@ -53,7 +39,6 @@ def _sector_cnc_availability(
             ),
         )
 
-    # Non-PQ districts: PQ == 0 so Total sectoral extraction equals Freshwater C+NC
     if not has_pq and (
         record.extraction_irrigation_ham is not None
         or record.extraction_domestic_ham is not None
@@ -74,7 +59,6 @@ def build_default_scenarios(
     dominant_sector: Optional[str],
     uniform_pct_change: Optional[float] = None,
 ) -> List[ScenarioInput]:
-    """Build relevant default mathematical scenarios from current stress level."""
     scenarios: List[ScenarioInput] = []
 
     if uniform_pct_change is not None and uniform_pct_change != 0.0:
@@ -148,11 +132,6 @@ def simulate_sector_scenarios(
     record: GroundwaterData,
     scenarios: List[ScenarioInput],
 ) -> List[ScenarioResult]:
-    """
-    Evaluate one or more sector-wise What-If scenarios for a district.
-    Computes both Official CGWB Freshwater (C+NC) stage (when exact sector C+NC
-    data is available) and Total (C+NC+PQ) extraction stage.
-    """
     official = calculate_official_cgwb_metrics(
         extractable_c_ham=record.extractable_c_ham,
         extractable_nc_ham=record.extractable_nc_ham,
@@ -183,13 +162,11 @@ def simulate_sector_scenarios(
     results: List[ScenarioResult] = []
 
     for sc in scenarios:
-        # 1. Total-extraction revised sectors (always computable if sector totals exist)
         rev_tot_irr = max(0.0, (record.extraction_irrigation_ham or 0.0) * (1.0 + sc.irrigation_pct_change / 100.0))
         rev_tot_dom = max(0.0, (record.extraction_domestic_ham or 0.0) * (1.0 + sc.domestic_pct_change / 100.0))
         rev_tot_ind = max(0.0, (record.extraction_industrial_ham or 0.0) * (1.0 + sc.industrial_pct_change / 100.0))
         rev_total_ext = rev_tot_irr + rev_tot_dom + rev_tot_ind
 
-        # Preserve any minor unallocated residual if base_total_ext differed slightly
         residual_tot = max(0.0, (base_total_ext or 0.0) - (
             (record.extraction_irrigation_ham or 0.0)
             + (record.extraction_domestic_ham or 0.0)
@@ -209,7 +186,6 @@ def simulate_sector_scenarios(
         )
         sim_tot_cat = classify_cgwb(sim_tot_stage) if sim_tot_stage is not None else None
 
-        # 2. Official C + NC calculations
         if exact_cnc_ok:
             b_irr_f = sector_fresh_map.get("irrigation", 0.0)
             b_dom_f = sector_fresh_map.get("domestic", 0.0)
@@ -258,13 +234,11 @@ def simulate_sector_scenarios(
                     f"({sim_tot_stage}%) differs from official C+NC stage ({sim_off_stage}%)."
                 )
         else:
-            # Estimate / Mathematical fallback when exact C+NC sector reconciliation is unavailable
             sim_basis = "ESTIMATE_MATHEMATICAL_SCENARIO"
             status_label = "Mathematical Scenario (Estimate — Sector C+NC Split Unavailable)"
             base_fresh_sectors = {"irrigation": None, "domestic": None, "industrial": None}
             rev_fresh_sectors = {"irrigation": None, "domestic": None, "industrial": None}
 
-            # Estimate proportional impact on C+NC if fresh_extractable > 0
             scale_ratio = (
                 (rev_total_ext_adj / base_total_ext)
                 if base_total_ext and base_total_ext > 0

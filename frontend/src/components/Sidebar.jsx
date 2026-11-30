@@ -21,7 +21,6 @@ const Sidebar = ({ states, language, setLanguage, onStateSelect, activeTab, setA
         <h2>🗺️ Navigation</h2>
       </div>
 
-      {/* Language Selector */}
       <div className="sidebar-section">
         <h3><FaGlobe /> Language</h3>
         <select
@@ -37,7 +36,6 @@ const Sidebar = ({ states, language, setLanguage, onStateSelect, activeTab, setA
         </select>
       </div>
 
-      {/* Quick Nav Buttons */}
       {setActiveTab && (
         <div className="sidebar-section">
           <h3>⚡ Quick Access</h3>
@@ -62,7 +60,6 @@ const Sidebar = ({ states, language, setLanguage, onStateSelect, activeTab, setA
         </div>
       )}
 
-      {/* States List */}
       <div className="sidebar-section">
         <div
           className="section-header"

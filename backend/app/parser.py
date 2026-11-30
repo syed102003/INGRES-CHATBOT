@@ -1,37 +1,24 @@
-"""
-parser.py — Query Parser, Intent Detector & Scope Guard for INGRES Chatbot (Review 2)
-
-Pipeline:
-  User Query → parse_query() → {intent, locations, is_in_scope, out_of_scope_reason, ...}
-"""
 import re
 from typing import Optional, List, Dict, Any, Tuple, Union, Iterable
 
-# ─── Assessment year (default synced from data_processor at runtime) ─────────
 ASSESSMENT_YEAR = "2024-2025"
 
-# ─── Forecast / future-tense patterns ────────────────────────────────────────
-# Note: Only treat years strictly > 2025 (beyond 2024-2025 cycle) as forecasts,
-# so historical queries like "in 2022" or "in 2020" reach year_unavailable instead.
 FORECAST_PATTERNS = [
     r'\bwill\b', r'\bnext year\b', r'\bfuture\b', r'\bpredict\b',
     r'\bforecast\b', r'\btomorrow\b', r'\bcoming year\b', r'\bupcoming\b',
     r'\bin 20(?:2[6-9]|[3-9]\d)\b', r'\bby 20(?:2[6-9]|[3-9]\d)\b',
     r'\b202[6-9]\b', r'\b203\d\b', r'\b204\d\b',
     r'\bprojection\b', r'\bexpect\b', r'\bwhen will\b', r'\bhow much rain.*come\b',
-    # Hindi future markers
     r'\bhoga\b', r'\bhogi\b', r'\bkya hoga\b', r'\bagle saal\b',
     r'आएगा', r'होगा', r'होगी', r'मिलेगा', r'अगले साल',
 ]
 
-# ─── Unsupported metric / unrelated scope patterns ────────────────────────────
 UNSUPPORTED_METRICS = [
     'temperature', 'flood risk', 'air quality', 'pollution', 'population',
     'crime', 'gdp', 'economy', 'stock', 'cricket', 'movie', 'recipe',
     'humidity', 'wind speed',
 ]
 
-# ─── City / district / state canonical aliases (verified against ingres.db) ───
 LOCATION_ALIASES: Dict[str, str] = {
     'bengaluru urban': 'BENGALURU (URBAN)',
     'bangalore urban': 'BENGALURU (URBAN)',
@@ -84,7 +71,6 @@ LOCATION_ALIASES: Dict[str, str] = {
     'trichy': 'TIRUCHIRAPPALLI',
 }
 
-# Qualified location phrases that should not be rewritten by single-word aliases
 _QUALIFIED_LOCATION_PHRASES = (
     'bengaluru (rural)', 'bengaluru rural', 'bangalore rural',
     'bengaluru (urban)', 'bengaluru urban', 'bangalore urban',
@@ -92,7 +78,6 @@ _QUALIFIED_LOCATION_PHRASES = (
     'mumbai sub', 'mumbai suburban', 'new delhi',
 )
 
-# ─── Known crop names & synonyms for agricultural intent parsing ───────────
 CROP_SYNONYMS: Dict[str, str] = {
     'mangoes': 'mango',
     'mango': 'mango',
@@ -129,7 +114,6 @@ CROP_SYNONYMS: Dict[str, str] = {
     'potato': 'vegetables',
 }
 
-# ─── Contextual reference phrases ─────────────────────────────────────────────
 CONTEXT_LOCATION_PATTERNS = [
     r'\bthere\b',
     r'\bhere\b',
@@ -150,7 +134,6 @@ CONTEXT_LOCATION_PATTERNS = [
     r'\bis it suitable\b',
 ]
 
-# ─── Intent patterns (order matters: specific advisory intents before generic) ─
 INTENT_PATTERNS: Dict[str, List[str]] = {
     'greet': [
         r'\bhello\b', r'\bhi\b', r'\bhey\b', r'\bnamaste\b', r'\bnamaskar\b',
@@ -240,7 +223,6 @@ INTENT_PATTERNS: Dict[str, List[str]] = {
 
 
 def _match_patterns(text: str, patterns: List[str]) -> bool:
-    """Return True if any pattern matches in text (case-insensitive)."""
     for pat in patterns:
         if re.search(pat, text, re.IGNORECASE):
             return True
@@ -248,28 +230,22 @@ def _match_patterns(text: str, patterns: List[str]) -> bool:
 
 
 def is_forecast_query(text: str) -> bool:
-    """Return True if the query asks about future/forecast data."""
     return _match_patterns(text, FORECAST_PATTERNS)
 
 
 def has_unsupported_metric(text: str) -> bool:
-    """Return True if the query asks about metrics not in INGRES dataset."""
     text_lower = text.lower()
     return any(m in text_lower for m in UNSUPPORTED_METRICS)
 
 
 def extract_year(text: str) -> Optional[int]:
-    """Extract a 4-digit year from text if present."""
     match = re.search(r'\b(19\d{2}|20\d{2})\b', text)
     return int(match.group(1)) if match else None
 
 
 def apply_location_aliases(text: str) -> str:
-    """Replace known city/state aliases with canonical DB forms using longest-first boundaries."""
     text_lower = text.lower()
-    # Apply longest keys first so qualified phrases like 'bengaluru rural' take priority over 'bengaluru'
     for alias, canonical in sorted(LOCATION_ALIASES.items(), key=lambda kv: len(kv[0]), reverse=True):
-        # Skip replacing bare 'bengaluru'/'bangalore' when already qualified as rural/south/urban
         if alias in ('bengaluru', 'bangalore', 'bengalore', 'bangaluru'):
             if any(q in text_lower for q in _QUALIFIED_LOCATION_PHRASES):
                 continue
@@ -280,14 +256,12 @@ def apply_location_aliases(text: str) -> str:
 
 
 def normalize_location(name: str) -> str:
-    """Normalize location name by resolving aliases and trimming."""
     name_clean = name.strip()
     lower = name_clean.lower()
     return LOCATION_ALIASES.get(lower, name_clean.upper())
 
 
 def _extract_available_years(assessment_year: Union[int, str, Iterable[int]]) -> set:
-    """Normalize assessment_year (int, '2024-2025', or iterable) into a set of integer years."""
     if isinstance(assessment_year, int):
         return {assessment_year}
     if isinstance(assessment_year, str):
@@ -323,7 +297,6 @@ _LOCATION_LOOKUP_INTENTS = {
 
 
 def extract_crop(text: str) -> Optional[str]:
-    """Extract canonical crop name from text if mentioned (known or '<grow|cultivate> <crop>')."""
     lower = text.lower()
     for term, canonical in sorted(CROP_SYNONYMS.items(), key=lambda kv: len(kv[0]), reverse=True):
         if re.search(r'\b' + re.escape(term) + r'\b', lower):
@@ -335,32 +308,24 @@ def extract_crop(text: str) -> Optional[str]:
 
 
 def uses_context_reference(text: str) -> bool:
-    """Return True if the message refers to a previously discussed location/topic."""
     return _match_patterns(text, CONTEXT_LOCATION_PATTERNS)
 
 
 def extract_unknown_location_candidate(original_text: str, lower: str, intent: str) -> Optional[str]:
-    """
-    Extract a plausible unrecognized place name ONLY for location-lookup queries,
-    never returning an entire natural-language sentence.
-    """
     if intent not in _LOCATION_LOOKUP_INTENTS:
         return None
     if uses_context_reference(lower):
         return None
 
-    # 1. Explicit '<word> city/district/state'
     m = re.search(r'\b([a-z][a-z\-]{2,})\s+(?:city|district|state)\b', lower)
     if m and m.group(1) not in _NON_LOCATION_TOKENS:
         return m.group(1).title()
 
-    # 2. Explicit preposition '<in|of|for|about> <Candidate>'
     for m in re.finditer(r'\b(?:in|of|for|about)\s+([a-z][a-z\-]{2,})\b', lower):
         tok = m.group(1)
         if tok not in _NON_LOCATION_TOKENS and not tok.isdigit():
             return tok.title()
 
-    # 3. Any remaining non-stopword capitalized/alpha token
     for tok in re.findall(r'\b[a-z]{4,}\b', lower):
         if tok not in _NON_LOCATION_TOKENS:
             return tok.title()
@@ -369,11 +334,10 @@ def extract_unknown_location_candidate(original_text: str, lower: str, intent: s
 
 
 def detect_intent(text: str) -> str:
-    """Return the best-matching intent string from the query."""
     for intent, patterns in INTENT_PATTERNS.items():
         if _match_patterns(text, patterns):
             return intent
-    return 'ask_groundwater'  # sensible default
+    return 'ask_groundwater'
 
 
 def parse_query(
@@ -383,28 +347,11 @@ def parse_query(
     assessment_year: Union[int, str, Iterable[int]] = ASSESSMENT_YEAR,
     original_text: str = '',
 ) -> Dict[str, Any]:
-    """
-    Full query parse.
-
-    Returns:
-        {
-            intent: str,
-            locations: {states: List[str], districts: List[str]},
-            crop: str | None,
-            uses_context: bool,
-            unknown_location_candidate: str | None,
-            is_in_scope: bool,
-            out_of_scope_reason: str | None,
-            year_requested: int | None,
-            year_available: bool,
-        }
-    """
     lower = text.lower()
     aliased = apply_location_aliases(lower)
     crop = extract_crop(lower)
     uses_ctx = uses_context_reference(lower)
 
-    # 1. Forecast check — highest priority
     if is_forecast_query(lower):
         return {
             'intent': 'forecast',
@@ -418,7 +365,6 @@ def parse_query(
             'year_available': True,
         }
 
-    # 2. Unsupported metric / unrelated topic
     if has_unsupported_metric(lower):
         return {
             'intent': 'unsupported_metric',
@@ -432,15 +378,12 @@ def parse_query(
             'year_available': True,
         }
 
-    # 3. Year extraction + validation
     year_requested = extract_year(lower)
     available_years = _extract_available_years(assessment_year)
     year_available = (year_requested is None) or (year_requested in available_years)
 
-    # 4. Intent detection
     intent = detect_intent(lower)
 
-    # 5. Location extraction (word-boundary / exact-first on states and districts)
     found_states: List[str] = []
     found_districts: List[str] = []
 
@@ -460,7 +403,6 @@ def parse_query(
             if state_val not in found_states:
                 found_states.append(state_val)
 
-    # 6. Unknown location check (ONLY for location-lookup queries with an explicit place candidate)
     unknown_candidate = None
     if not found_states and not found_districts:
         unknown_candidate = extract_unknown_location_candidate(original_text or text, lower, intent)
@@ -498,7 +440,6 @@ def build_scope_refusal(
     latest_value: Optional[float] = None,
     metric: str = '',
 ) -> str:
-    """Build a human-friendly, honest refusal message for out-of-scope queries."""
     if reason == 'forecast':
         msg = (
             "⚠️ **I cannot predict future values.** The INGRES dataset contains only "

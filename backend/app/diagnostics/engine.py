@@ -1,10 +1,3 @@
-"""
-Main Diagnostic Engine orchestrator for INGRES_UPD.
-Connects verified 2024-2025 CGWB INGRES records, official C+NC Safe-target math,
-evidence-gated interventions, multi-sector mathematical What-If scenarios,
-and numeric response verification.
-"""
-
 from typing import Any, Dict, List, Optional
 from sqlalchemy.orm import Session
 
@@ -32,7 +25,6 @@ def _pct(part: Optional[float], whole: Optional[float]) -> Optional[float]:
 
 
 def _collect_record_numeric_values(record: GroundwaterData, official: Dict[str, Any], scenarios) -> List[float]:
-    """Collect all verified DB and derived numbers for verifier.py validation."""
     vals: List[float] = []
     for attr in (
         "rainfall_mm", "total_geographical_area", "recharge_worthy_area_ha", "hilly_area_ha",
@@ -60,7 +52,6 @@ def _collect_record_numeric_values(record: GroundwaterData, official: Dict[str, 
         if v is not None:
             vals.append(float(v))
 
-    # Add shares and scenario figures
     tot_ext = record.gw_extraction
     if tot_ext and tot_ext > 0:
         for part in (record.extraction_irrigation_ham, record.extraction_domestic_ham, record.extraction_industrial_ham):
@@ -96,13 +87,11 @@ def _collect_record_numeric_values(record: GroundwaterData, official: Dict[str, 
                 vals.append(float(v))
                 vals.append(abs(float(v)))
 
-    # Standard static constants referenced in statements (e.g. 0/726)
     vals.extend([0.0, 726.0, 2025.0])
     return vals
 
 
 def resolve_district_or_raise(db: Session, state: str, district: str) -> GroundwaterData:
-    """Resolve district using Phase 1 exact -> normalized -> unambiguous partial matching."""
     record, ambiguous = crud.get_whatif_lookup_result(db, state, district)
     if ambiguous:
         raise ValueError(
@@ -115,7 +104,6 @@ def resolve_district_or_raise(db: Session, state: str, district: str) -> Groundw
 
 
 def run_multi_scenario_whatif(db: Session, req: MultiScenarioRequest) -> MultiScenarioResponse:
-    """Run multi-sector What-If scenario comparison for a verified district."""
     record = resolve_district_or_raise(db, req.state, req.district)
     official = calculate_official_cgwb_metrics(
         extractable_c_ham=record.extractable_c_ham,
@@ -140,7 +128,6 @@ def run_multi_scenario_whatif(db: Session, req: MultiScenarioRequest) -> MultiSc
 
 
 def run_diagnostic(db: Session, req: DiagnosticRequest) -> DiagnosticResponse:
-    """Execute full evidence-based groundwater diagnosis for a district."""
     record = resolve_district_or_raise(db, req.state, req.district)
 
     official = calculate_official_cgwb_metrics(
@@ -155,7 +142,6 @@ def run_diagnostic(db: Session, req: DiagnosticRequest) -> DiagnosticResponse:
         total_extraction_ham=record.gw_extraction,
     )
 
-    # ── Sectoral extraction breakdown ────────────────────────────────────────
     total_ext = record.gw_extraction
     fresh_ext = official.get("fresh_extraction_ham")
 
@@ -190,7 +176,6 @@ def run_diagnostic(db: Session, req: DiagnosticRequest) -> DiagnosticResponse:
         else None
     )
 
-    # ── Recharge source breakdown ────────────────────────────────────────────
     total_rech = record.ground_water_recharge
     recharge_defs = [
         ("rainfall_recharge", "Rainfall Recharge", record.recharge_rainfall_ham),
@@ -215,7 +200,6 @@ def run_diagnostic(db: Session, req: DiagnosticRequest) -> DiagnosticResponse:
             )
         )
 
-    # ── Current condition statements ─────────────────────────────────────────
     off_stage = official.get("reported_official_stage_pct") or official.get("computed_official_stage_pct")
     off_cat = (official.get("official_category") or {}).get("category") or "UNKNOWN"
 
@@ -245,7 +229,6 @@ def run_diagnostic(db: Session, req: DiagnosticRequest) -> DiagnosticResponse:
         ),
     ]
 
-    # ── Major contributors statements ────────────────────────────────────────
     contrib_statements: List[TaggedStatement] = []
     if dominant_sector:
         top = sectors_sorted[0]
@@ -276,7 +259,6 @@ def run_diagnostic(db: Session, req: DiagnosticRequest) -> DiagnosticResponse:
                     )
                 )
 
-    # ── Required improvement to reach Safe (<= 70%) ──────────────────────────
     req_ham = official.get("required_reduction_to_safe_ham")
     req_pct = official.get("required_reduction_to_safe_pct")
     safe_target_ham = official.get("safe_target_extraction_ham")
@@ -316,10 +298,8 @@ def run_diagnostic(db: Session, req: DiagnosticRequest) -> DiagnosticResponse:
             )
         )
 
-    # ── Interventions, hypotheses, limitations, next steps ───────────────────
     analysis = analyze_interventions(record, official, sector_shares, recharge_shares)
 
-    # ── Multi-sector What-If Scenarios ───────────────────────────────────────
     default_used = req.scenarios is None
     scenario_inputs = req.scenarios or build_default_scenarios(
         official_stage_pct=off_stage,
@@ -363,7 +343,6 @@ def run_diagnostic(db: Session, req: DiagnosticRequest) -> DiagnosticResponse:
                 )
             )
 
-    # ── Evidence registry ────────────────────────────────────────────────────
     evidence: List[TaggedStatement] = (
         current_statements
         + contrib_statements
@@ -371,7 +350,6 @@ def run_diagnostic(db: Session, req: DiagnosticRequest) -> DiagnosticResponse:
         + analysis["hypotheses"]
     )
 
-    # ── Numeric verification via verifier.py ─────────────────────────────────
     all_text_chunks = [st.text for st in evidence + impact_statements + analysis["limitations"]] + [
         f"{it.rationale} {' '.join(it.supporting_evidence)}"
         for it in analysis["interventions"]

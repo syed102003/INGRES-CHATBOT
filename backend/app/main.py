@@ -1,22 +1,3 @@
-"""
-main.py — INGRES AI Chatbot API (Review 2 — Verified Groundwater Assistant)
-
-Request pipeline:
-  User Query
-    → Query Parser (scope guard, intent, locations)
-    → Scope Guard (forecast / unknown location / unsupported metric)
-    → Data Retriever
-    → Answer Builder (CGWB classification, assessment year, source)
-    → Number Verifier
-    → Verified Response Card
-
-New endpoints:
-  POST /whatif          — What-If simulation
-  GET  /evaluate        — Benchmark evaluation (50 test questions)
-  GET  /cgwb/{state}    — CGWB category distribution for a state
-  GET  /assessment_year — Dataset assessment year
-"""
-
 from fastapi import FastAPI, Depends, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.orm import Session
@@ -58,18 +39,13 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# Rasa configuration
 RASA_SERVER_URL = os.environ.get("RASA_SERVER_URL", "http://localhost:5005")
 USE_RASA = os.environ.get("USE_RASA", "false").lower() == "true"
 
-# Data confidence tag
 DATA_CONFIDENCE = "Latest Available Assessment"
 
-# Bounded server-side conversation context per session_id (clears oldest if > 500 sessions)
 _SESSION_CONTEXT: Dict[str, Dict[str, Any]] = {}
 
-
-# ─── Startup ─────────────────────────────────────────────────────────────────
 
 @app.on_event("startup")
 async def startup_event():
@@ -98,10 +74,7 @@ async def startup_event():
             USE_RASA = False
 
 
-# ─── Helpers ─────────────────────────────────────────────────────────────────
-
 def normalize_location_name(name: str) -> set:
-    """Generate spelling/alias variations for a DB district name without clobbering siblings."""
     name_lower = name.lower().strip()
     variations = {name_lower}
     exact_district_aliases = {
@@ -146,7 +119,6 @@ def normalize_location_name(name: str) -> set:
 
 
 async def get_rasa_prediction(text: str) -> Optional[Dict[str, Any]]:
-    """Get intent and entities from Rasa (if enabled)."""
     if not USE_RASA:
         return None
     try:
@@ -163,7 +135,6 @@ async def get_rasa_prediction(text: str) -> Optional[Dict[str, Any]]:
 
 
 def _build_district_map(all_data) -> Dict:
-    """Build {dist_key: (dist_val, state_val)} for location matching."""
     dm = {}
     for d in all_data:
         if d.district:
@@ -173,7 +144,6 @@ def _build_district_map(all_data) -> Dict:
 
 
 def _format_records(data_results, include_all: bool = False) -> List[dict]:
-    """Serialise ORM records to dicts with CGWB category, preserving valid 0.0 values."""
     out = []
     limit = 50 if include_all else 15
     year_str = str(data_processor.ASSESSMENT_YEAR)
@@ -201,14 +171,11 @@ def _format_records(data_results, include_all: bool = False) -> List[dict]:
 
 
 def _pick_state_cgwb(stats: Dict) -> Optional[Dict]:
-    """Return CGWB classification for the state average extraction stage."""
     avg_stage = stats.get('avg_extraction_stage')
     if avg_stage is None:
         return None
     return classify_cgwb(avg_stage)
 
-
-# ─── Chat Endpoint ────────────────────────────────────────────────────────────
 
 @app.post("/chat", response_model=schemas.ChatResponse)
 async def chat(message: schemas.ChatMessage, db: Session = Depends(get_db)):
@@ -219,7 +186,6 @@ async def chat(message: schemas.ChatMessage, db: Session = Depends(get_db)):
         logger.info(f"{'=' * 60}")
         logger.info(f"Query: '{user_message}' | Language: '{user_language}'")
 
-        # ── 1. Language detection + translation to English ──────────────────
         if user_language in ("auto", ""):
             user_language = translator.detect_language(user_message)
         english_message = user_message.lower()
@@ -231,7 +197,6 @@ async def chat(message: schemas.ChatMessage, db: Session = Depends(get_db)):
                 logger.error(f"Translation error: {exc}")
                 english_message = user_message.lower()
 
-        # ── 2. Build lookup maps ─────────────────────────────────────────────
         states    = crud.get_all_states(db)
         all_data  = db.query(models.GroundwaterData).all()
         dist_map  = _build_district_map(all_data)
@@ -240,14 +205,12 @@ async def chat(message: schemas.ChatMessage, db: Session = Depends(get_db)):
         assessment_year_str = str(data_processor.ASSESSMENT_YEAR)
         data_source_str     = data_processor.DATA_SOURCE
 
-        # ── 2b. Resolve previous conversation context ────────────────────────
         prev_context: Dict[str, Any] = {}
         if message.session_id and message.session_id in _SESSION_CONTEXT:
             prev_context = dict(_SESSION_CONTEXT[message.session_id])
         if message.context:
             prev_context = {**prev_context, **message.context}
 
-        # ── 3. Parse query (scope guard, intent, locations) ──────────────────
         search_text = f"{user_message.lower()} {english_message}"
         parsed = parse_query(
             search_text,
@@ -260,11 +223,9 @@ async def chat(message: schemas.ChatMessage, db: Session = Depends(get_db)):
         logger.info(f"Parsed: intent={parsed['intent']}, in_scope={parsed['is_in_scope']}, "
                     f"locations={parsed['locations']}, crop={parsed.get('crop')}, uses_ctx={parsed.get('uses_context')}")
 
-        # ── 4. Scope Guard — handle out-of-scope queries first ───────────────
         if not parsed['is_in_scope']:
             reason = parsed['out_of_scope_reason']
 
-            # For forecast: try to include latest actual value
             latest_val  = None
             latest_metric = ''
             locs = parsed['locations']
@@ -276,7 +237,6 @@ async def chat(message: schemas.ChatMessage, db: Session = Depends(get_db)):
                     recs = (crud.get_data_by_district(db, loc) if is_dist
                             else crud.get_data_by_state(db, loc))
                     if recs:
-                        # Try to infer metric
                         if any(w in search_text for w in ['rain', 'rainfall', 'वर्षा', 'barish']):
                             latest_val = recs[0].rainfall_mm
                             latest_metric = 'rainfall (mm)'
@@ -311,11 +271,10 @@ async def chat(message: schemas.ChatMessage, db: Session = Depends(get_db)):
                 assessment_year=assessment_year_str,
                 data_source=data_source_str,
                 data_confidence=DATA_CONFIDENCE,
-                verified=True,       # refusals are inherently verified
+                verified=True,
                 verification_issues=[],
             )
 
-        # ── 5. Handle year unavailable ───────────────────────────────────────
         if not parsed['year_available'] and parsed['year_requested']:
             yr = parsed['year_requested']
             refusal_msg = build_scope_refusal(
@@ -339,7 +298,6 @@ async def chat(message: schemas.ChatMessage, db: Session = Depends(get_db)):
                 verification_issues=[],
             )
 
-        # ── 6. Rasa (optional) ───────────────────────────────────────────────
         rasa_data     = await get_rasa_prediction(english_message)
         rasa_intent   = None
         rasa_confidence = 0.0
@@ -349,8 +307,7 @@ async def chat(message: schemas.ChatMessage, db: Session = Depends(get_db)):
             rasa_confidence = rasa_data.get('intent', {}).get('confidence', 0.0)
             rasa_entities   = rasa_data.get('entities', [])
 
-        # Merge Rasa entities into locations
-        locations = dict(parsed['locations'])  # copy
+        locations = dict(parsed['locations'])
         for entity in rasa_entities:
             ev   = entity.get('value', '').lower()
             etype = entity.get('entity', '')
@@ -365,7 +322,6 @@ async def chat(message: schemas.ChatMessage, db: Session = Depends(get_db)):
                         if dv not in locations['districts']:
                             locations['districts'].append(dv)
 
-        # ── 7. Use best available intent + resolve context ───────────────────
         final_intent = parsed['intent']
         if rasa_intent and rasa_confidence > 0.6:
             final_intent = rasa_intent
@@ -375,13 +331,11 @@ async def chat(message: schemas.ChatMessage, db: Session = Depends(get_db)):
         resolved_from_context = False
         pending_clarification: Optional[Dict[str, Any]] = None
 
-        # If bot just asked for a location for a pending clarification and user supplied one
         prev_pending = prev_context.get('pending_clarification')
         if explicit_location_found and prev_pending and final_intent == 'ask_groundwater' and not crop_name:
             final_intent = prev_pending.get('intent', final_intent)
             crop_name = prev_pending.get('crop')
 
-        # Resolve location from context on follow-up references or contextual advisory intents
         if not explicit_location_found:
             should_use_context = parsed.get('uses_context') or final_intent in (
                 'ask_crop_water_requirements',
@@ -401,7 +355,6 @@ async def chat(message: schemas.ChatMessage, db: Session = Depends(get_db)):
             f"Crop: {crop_name} | FromCtx: {resolved_from_context}"
         )
 
-        # ── 8. Data retrieval + answer building ──────────────────────────────
         bot_response  = ""
         data_results  = []
         suggestions   = []
@@ -409,7 +362,6 @@ async def chat(message: schemas.ChatMessage, db: Session = Depends(get_db)):
         cgwb_cat_info = None
         extra_allowed: List[float] = []
 
-        # Helper to resolve single district record or state stats for advisory intents
         def _resolve_advisory_target():
             d_rec = None
             s_name = None
@@ -429,7 +381,6 @@ async def chat(message: schemas.ChatMessage, db: Session = Depends(get_db)):
                 s_stats = crud.get_statistics(db, s_name)
             return d_rec, s_name, s_stats
 
-        # ── GREET ──
         if final_intent == 'greet':
             bot_response = (
                 "👋 Hello! I'm your **INGRES AI Assistant** — your verified groundwater & irrigation guide for India.\n\n"
@@ -442,7 +393,6 @@ async def chat(message: schemas.ChatMessage, db: Session = Depends(get_db)):
             )
             suggestions = ['What is the groundwater status of Mysuru?', 'Karnataka groundwater', 'Which crops require less water?', 'Show all states']
 
-        # ── AGRICULTURAL CROP SUITABILITY ──
         elif final_intent == 'ask_agricultural_suitability':
             d_rec, s_name, s_stats = _resolve_advisory_target()
             if d_rec:
@@ -459,7 +409,6 @@ async def chat(message: schemas.ChatMessage, db: Session = Depends(get_db)):
             cgwb_cat_info = adv['cgwb_cat']
             pending_clarification = adv.get('pending_clarification')
 
-        # ── CROP WATER REQUIREMENTS ──
         elif final_intent == 'ask_crop_water_requirements':
             d_rec, _, _ = _resolve_advisory_target()
             if d_rec:
@@ -473,7 +422,6 @@ async def chat(message: schemas.ChatMessage, db: Session = Depends(get_db)):
             extra_allowed.extend(adv['extra_allowed'])
             cgwb_cat_info = adv['cgwb_cat']
 
-        # ── IRRIGATION IMPACT ──
         elif final_intent == 'ask_irrigation_impact':
             d_rec, s_name, s_stats = _resolve_advisory_target()
             if d_rec:
@@ -488,7 +436,6 @@ async def chat(message: schemas.ChatMessage, db: Session = Depends(get_db)):
             extra_allowed.extend(adv['extra_allowed'])
             cgwb_cat_info = adv['cgwb_cat']
 
-        # ── GROUNDWATER SUSTAINABILITY ──
         elif final_intent == 'ask_sustainability':
             d_rec, s_name, s_stats = _resolve_advisory_target()
             if d_rec:
@@ -505,7 +452,6 @@ async def chat(message: schemas.ChatMessage, db: Session = Depends(get_db)):
             cgwb_cat_info = adv['cgwb_cat']
             pending_clarification = adv.get('pending_clarification')
 
-        # ── TRENDS & CAUSES ──
         elif final_intent == 'ask_trends_causes':
             d_rec, s_name, s_stats = _resolve_advisory_target()
             if d_rec:
@@ -521,7 +467,6 @@ async def chat(message: schemas.ChatMessage, db: Session = Depends(get_db)):
             cgwb_cat_info = adv['cgwb_cat']
             pending_clarification = adv.get('pending_clarification')
 
-        # ── GENERAL GROUNDWATER GUIDE ──
         elif final_intent == 'ask_general_groundwater':
             adv = chat_advisor.build_general_groundwater_response(assessment_year_str)
             bot_response = adv['response']
@@ -529,12 +474,10 @@ async def chat(message: schemas.ChatMessage, db: Session = Depends(get_db)):
             extra_allowed.extend(adv['extra_allowed'])
             cgwb_cat_info = adv['cgwb_cat']
 
-        # ── STATE LIST ──
         elif final_intent == 'ask_state_list':
             bot_response = f"I have groundwater data for **{len(states)} states** across India."
             suggestions  = sorted(states[:20])
 
-        # ── WHAT-IF ──
         elif final_intent == 'ask_whatif':
             if locations['districts']:
                 loc_name = locations['districts'][0]
@@ -616,7 +559,6 @@ async def chat(message: schemas.ChatMessage, db: Session = Depends(get_db)):
                 )
                 suggestions = ['Karnataka What-If', 'Punjab extraction', 'Show all states']
 
-        # ── COMPARE ──
         elif final_intent == 'compare':
             entities_to_compare = locations['states'] + locations['districts']
             if len(entities_to_compare) >= 2:
@@ -671,7 +613,6 @@ async def chat(message: schemas.ChatMessage, db: Session = Depends(get_db)):
             else:
                 bot_response = "Please specify at least **two locations** to compare, e.g., 'Compare Karnataka and Maharashtra'."
 
-        # ── RAINFALL ──
         elif final_intent == 'ask_rainfall':
             loc, loc_type = None, None
             if locations['districts']:
@@ -712,7 +653,6 @@ async def chat(message: schemas.ChatMessage, db: Session = Depends(get_db)):
                 bot_response = "Please specify a location for rainfall data, e.g., 'Rainfall in Karnataka'."
                 suggestions   = ['Karnataka rainfall', 'Mysore rainfall', 'Punjab rainfall']
 
-        # ── EXTRACTION STAGE ──
         elif final_intent == 'ask_extraction':
             loc, loc_type = None, None
             if locations['districts']:
@@ -764,7 +704,6 @@ async def chat(message: schemas.ChatMessage, db: Session = Depends(get_db)):
                 bot_response = "Please specify a location for extraction stage data."
                 suggestions   = ['Karnataka extraction', 'Punjab stage', 'Mysore extraction']
 
-        # ── RECHARGE ──
         elif final_intent == 'ask_recharge':
             loc, loc_type = None, None
             if locations['districts']:
@@ -795,7 +734,6 @@ async def chat(message: schemas.ChatMessage, db: Session = Depends(get_db)):
             else:
                 bot_response = "Please specify a location for recharge data."
 
-        # ── AVAILABILITY ──
         elif final_intent == 'ask_availability':
             loc, loc_type = None, None
             if locations['districts']:
@@ -826,7 +764,6 @@ async def chat(message: schemas.ChatMessage, db: Session = Depends(get_db)):
             else:
                 bot_response = "Please specify a location for availability data."
 
-        # ── DEFAULT (general groundwater info) ──
         else:
             if locations['districts']:
                 matched = locations['districts'][0]
@@ -858,7 +795,6 @@ async def chat(message: schemas.ChatMessage, db: Session = Depends(get_db)):
                         + "\n".join(details)
                     )
 
-                    # Build extraction chart
                     all_state_data = crud.get_data_by_state(db, d.state)
                     chart_data = {
                         'type': 'extraction',
@@ -913,7 +849,6 @@ async def chat(message: schemas.ChatMessage, db: Session = Depends(get_db)):
                         f"🔴 Over-Exploited: {dist_counts['OVER-EXPLOITED']}"
                     )
 
-                    # Rainfall bar chart
                     chart_data = {
                         'type': 'state_overview',
                         'rainfall_data': [
@@ -949,25 +884,20 @@ async def chat(message: schemas.ChatMessage, db: Session = Depends(get_db)):
                 )
                 suggestions = ['Karnataka', 'Mysore', 'Maharashtra', 'Punjab', 'Rajasthan', 'Show all states']
 
-        # ── 9. Number Verification ───────────────────────────────────────────
         formatted_data = _format_records(data_results)
         verification   = verify_response(bot_response, formatted_data, extra_allowed=extra_allowed or None)
         verified       = verification['verified']
         v_issues       = verification['issues']
 
-        # If verification fails, append a caveat rather than discarding the response
-        # (The response already came from actual DB data — bad numbers are very rare)
         if not verified:
             logger.warning(f"Verification failed: {v_issues}")
 
-        # ── 10. Translate back if needed ─────────────────────────────────────
         if user_language != 'en' and bot_response:
             try:
                 bot_response = translator.translate_text(bot_response, user_language, 'en')
             except Exception:
                 pass
 
-        # ── 11. Build updated conversation context & log history ─────────────
         next_context: Dict[str, Any] = {
             "last_intent": final_intent,
             "pending_clarification": pending_clarification,
@@ -991,7 +921,6 @@ async def chat(message: schemas.ChatMessage, db: Session = Depends(get_db)):
             if prev_context.get("last_location_type"):
                 next_context["last_location_type"] = prev_context["last_location_type"]
 
-        # Preserve crop only across crop/sustainability follow-ups, clear on location-only lookup shifts
         if crop_name:
             next_context["last_crop"] = crop_name
         elif final_intent in ('ask_sustainability', 'ask_crop_water_requirements') and prev_context.get("last_crop"):
@@ -1023,7 +952,6 @@ async def chat(message: schemas.ChatMessage, db: Session = Depends(get_db)):
             suggestions=suggestions if suggestions else None,
             chart_data=chart_data,
             context=next_context,
-            # Review 2 fields
             verified=verified,
             verification_issues=v_issues if not verified else [],
             scope_status='in_scope',
@@ -1039,8 +967,6 @@ async def chat(message: schemas.ChatMessage, db: Session = Depends(get_db)):
         logger.error(f"Chat error: {exc}", exc_info=True)
         raise HTTPException(status_code=500, detail=str(exc))
 
-
-# ─── What-If Endpoint ─────────────────────────────────────────────────────────
 
 @app.post("/whatif", response_model=schemas.WhatIfResponse)
 async def run_whatif(req: schemas.WhatIfRequest, db: Session = Depends(get_db)):
@@ -1120,8 +1046,6 @@ async def run_whatif_scenarios(req: MultiScenarioRequest, db: Session = Depends(
         raise HTTPException(status_code=500, detail=str(exc))
 
 
-# ─── Groundwater Diagnostic Endpoint ──────────────────────────────────────────
-
 @app.post("/diagnose", response_model=DiagnosticResponse)
 async def diagnose_groundwater(req: DiagnosticRequest, db: Session = Depends(get_db)):
     """Run evidence-based groundwater stress diagnosis and intervention analysis."""
@@ -1139,8 +1063,6 @@ async def diagnose_groundwater(req: DiagnosticRequest, db: Session = Depends(get
         raise HTTPException(status_code=500, detail=str(exc))
 
 
-# ─── Evaluation Endpoint ──────────────────────────────────────────────────────
-
 @app.get("/evaluate")
 async def run_evaluation(db: Session = Depends(get_db)):
     """
@@ -1155,8 +1077,6 @@ async def run_evaluation(db: Session = Depends(get_db)):
     report = await eval_module.run_evaluation(_chat_fn)
     return report
 
-
-# ─── Existing + New REST Endpoints ───────────────────────────────────────────
 
 @app.get("/states", response_model=List[str])
 def get_states(db: Session = Depends(get_db)):

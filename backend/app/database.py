@@ -8,12 +8,10 @@ load_dotenv()
 
 DATABASE_URL = os.getenv("DATABASE_URL")
 
-# If no DATABASE_URL is configured, use local SQLite database so it works out of the box
 if not DATABASE_URL:
     db_path = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "ingres.db"))
     DATABASE_URL = f"sqlite:///{db_path}"
 
-# Render provides postgres:// but SQLAlchemy requires postgresql://
 if DATABASE_URL and DATABASE_URL.startswith("postgres://"):
     DATABASE_URL = DATABASE_URL.replace("postgres://", "postgresql://", 1)
 

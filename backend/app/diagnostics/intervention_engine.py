@@ -1,11 +1,3 @@
-"""
-Evidence-gated Intervention & Hypothesis Analyzer.
-
-Selects practical candidate interventions strictly from verified 2024-2025 INGRES
-records for the selected district. Never fabricates missing MI Census, electricity,
-crop, or piezometer values, and never hardcodes district names.
-"""
-
 from typing import Any, Dict, List, Optional
 from ..models import GroundwaterData
 from ..whatif import CGWB_SAFE_THRESHOLD
@@ -24,10 +16,6 @@ def analyze_interventions(
     sector_shares: Dict[str, Optional[float]],
     recharge_shares: Dict[str, Optional[float]],
 ) -> Dict[str, Any]:
-    """
-    Generate evidence-backed candidate interventions, unverified hypotheses,
-    explicit DATA_MISSING limitations, and actionable next steps.
-    """
     stage = official.get("reported_official_stage_pct") or official.get("computed_official_stage_pct")
     stressed = stage is not None and stage > CGWB_SAFE_THRESHOLD
     critical_or_over = stage is not None and stage > 90.0
@@ -42,7 +30,6 @@ def analyze_interventions(
     interventions: List[InterventionItem] = []
     hypotheses: List[TaggedStatement] = []
 
-    # ── 1. Irrigation Interventions ──────────────────────────────────────────
     if irr_ham is not None and irr_ham > 0 and (
         (irr_share is not None and irr_share >= 40.0) or (stressed and irr_ham >= 2000.0)
     ):
@@ -112,7 +99,6 @@ def analyze_interventions(
             )
         )
 
-    # ── 2. Domestic Interventions ────────────────────────────────────────────
     dom_alloc_2025 = record.domestic_alloc_2025_ham
     dom_growth_pressure = (
         dom_alloc_2025 is not None and dom_ham is not None and dom_ham > 0 and dom_alloc_2025 > dom_ham * 1.1
@@ -158,7 +144,6 @@ def analyze_interventions(
             )
         )
 
-    # ── 3. Industrial Interventions ──────────────────────────────────────────
     if ind_ham is not None and ind_ham > 0 and (
         (ind_share is not None and ind_share >= 10.0) or (stressed and ind_ham >= 1000.0)
     ):
@@ -194,7 +179,6 @@ def analyze_interventions(
             )
         )
 
-    # ── 4. Pumping & Energy Efficiency Guardrail (When Irrigation Is Significant) ──
     if irr_ham is not None and irr_ham > 0 and stressed:
         interventions.append(
             InterventionItem(
@@ -222,7 +206,6 @@ def analyze_interventions(
             )
         )
 
-    # ── 5. Hydrogeology-Gated Recharge Evaluation (Never Blindly Recommended) ──
     rain = record.rainfall_mm
     rw_area = record.recharge_worthy_area_ha
     geo_area = record.total_geographical_area
@@ -285,7 +268,6 @@ def analyze_interventions(
                 )
             )
 
-    # ── 6. Missing-Data Limitations & Next Steps ─────────────────────────────
     data_gaps_summary = {
         "well_and_borewell_counts": "DATA_MISSING",
         "pump_types_and_energy_sources": "DATA_MISSING",

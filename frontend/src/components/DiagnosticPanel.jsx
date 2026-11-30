@@ -69,9 +69,6 @@ const StatementList = ({ items = [] }) => {
   );
 };
 
-/**
- * DiagnosticPanel — Evidence-based Groundwater Diagnostic & Recommendation Module.
- */
 const DiagnosticPanel = ({ externalTarget, onOpenWhatIf }) => {
   const [states, setStates]                   = useState([]);
   const [districts, setDistricts]             = useState([]);
@@ -128,7 +125,6 @@ const DiagnosticPanel = ({ externalTarget, onOpenWhatIf }) => {
     }
   }, []);
 
-  // Accept handoff from WhatIfPanel
   useEffect(() => {
     if (externalTarget && externalTarget.state && externalTarget.district) {
       setSelectedState(externalTarget.state);
@@ -136,7 +132,6 @@ const DiagnosticPanel = ({ externalTarget, onOpenWhatIf }) => {
     }
   }, [externalTarget]);
 
-  // Once districts load for pending external handoff, select and run diagnosis
   useEffect(() => {
     if (pendingDistrict && districts.length > 0) {
       const match = districts.find(
@@ -173,7 +168,6 @@ const DiagnosticPanel = ({ externalTarget, onOpenWhatIf }) => {
         </p>
       </div>
 
-      {/* Location Selection */}
       <div className="whatif-controls">
         <div className="control-group">
           <label className="control-label">📍 State</label>
@@ -240,7 +234,6 @@ const DiagnosticPanel = ({ externalTarget, onOpenWhatIf }) => {
 
       {diagnostic && (
         <div className="diag-results">
-          {/* Header Meta Bar */}
           <div className="diag-meta-bar">
             <div>
               <h3>
@@ -266,7 +259,6 @@ const DiagnosticPanel = ({ externalTarget, onOpenWhatIf }) => {
             </div>
           </div>
 
-          {/* 1. Official CGWB vs Total Extraction Summary */}
           <section className="diag-section">
             <h4>1. Current Groundwater Condition (Official CGWB vs. Total Extraction)</h4>
             <div className="diag-kpi-grid">
@@ -330,7 +322,6 @@ const DiagnosticPanel = ({ externalTarget, onOpenWhatIf }) => {
             <StatementList items={reqImp?.statements} />
           </section>
 
-          {/* 2. Major Sectoral Contributors & Recharge Sources */}
           <section className="diag-section">
             <h4>3. Major Groundwater Contributors &amp; Recharge Sources</h4>
             <div className="diag-split-grid">
@@ -383,7 +374,6 @@ const DiagnosticPanel = ({ externalTarget, onOpenWhatIf }) => {
             <StatementList items={maj?.statements} />
           </section>
 
-          {/* 3. Recommended Interventions */}
           <section className="diag-section">
             <h4>4. Evidence-Supported Candidate Interventions</h4>
             {diagnostic.recommended_interventions?.length === 0 ? (
@@ -433,7 +423,6 @@ const DiagnosticPanel = ({ externalTarget, onOpenWhatIf }) => {
             )}
           </section>
 
-          {/* 4. Mathematical Scenario Outcomes */}
           <section className="diag-section">
             <h4>5. Expected Impact — Mathematical Sector Scenarios</h4>
             <div className="scenario-disclaimer-banner">
@@ -507,13 +496,11 @@ const DiagnosticPanel = ({ externalTarget, onOpenWhatIf }) => {
             <StatementList items={diagnostic.expected_impact?.statements} />
           </section>
 
-          {/* 5. Evidence Registry & Unverified Hypotheses */}
           <section className="diag-section">
             <h4>6. Tagged Evidence &amp; Unverified Hypotheses</h4>
             <StatementList items={diagnostic.evidence} />
           </section>
 
-          {/* 6. Missing Data & Limitations */}
           <section className="diag-section">
             <h4>7. Unavailable Data (DATA_MISSING) &amp; Limitations</h4>
             <div className="data-gaps-grid">
@@ -527,7 +514,6 @@ const DiagnosticPanel = ({ externalTarget, onOpenWhatIf }) => {
             <StatementList items={diagnostic.limitations} />
           </section>
 
-          {/* 7. Next Steps */}
           <section className="diag-section">
             <h4>8. Recommended Next Steps for Local Verification</h4>
             <StatementList items={diagnostic.next_steps} />

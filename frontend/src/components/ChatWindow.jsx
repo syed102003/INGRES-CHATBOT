@@ -68,7 +68,6 @@ const ChatWindow = ({ language, selectedState }) => {
         suggestions:        d.suggestions,
         chartData:          d.chart_data,
         timestamp:          new Date().toLocaleTimeString(),
-        // Review 2 fields
         verified:           d.verified,
         verificationIssues: d.verification_issues,
         scopeStatus:        d.scope_status,

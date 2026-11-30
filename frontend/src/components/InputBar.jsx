@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { FaPaperPlane } from 'react-icons/fa';  // ← FIXED: Removed unused FaMicrophone
+import { FaPaperPlane } from 'react-icons/fa';
 
 const InputBar = ({ onSend, language }) => {
   const [input, setInput] = useState('');

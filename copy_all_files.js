@@ -4,10 +4,8 @@ const path = require("path");
 const ROOT_DIR = __dirname;
 const OUTPUT_FILE = path.join(ROOT_DIR, "all_code.txt");
 
-// ✅ Include only real source code files
 const ALLOWED_EXTENSIONS = [".js", ".jsx", ".py", ".html", ".css", ".env",".csv",".java",".mini",".g4",".xml",".yml","txt"];
 
-// 🚫 Skip these folders completely
 const SKIP_FOLDERS = [
   "node_modules",
   ".git",
@@ -22,7 +20,6 @@ const SKIP_FOLDERS = [
   "target"
 ];
 
-// 🚫 Skip these specific files or patterns
 const SKIP_FILES = [
   "package-lock.json",
   "yarn.lock",
@@ -33,7 +30,6 @@ const SKIP_FILES = [
   "copy_all_files.js"
 ];
 
-// ✅ Skip large files (>1 MB)
 const MAX_SIZE_BYTES = 1 * 1024 * 1024;
 
 function shouldSkip(fullPath, stat) {
@@ -76,7 +72,6 @@ function collectFiles(dir) {
   return content;
 }
 
-// 🚀 Run
 console.log("Collecting project code, please wait...");
 const allCode = collectFiles(ROOT_DIR);
 fs.writeFileSync(OUTPUT_FILE, allCode);

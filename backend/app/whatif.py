@@ -1,33 +1,13 @@
-"""
-whatif.py — What-If Simulation Engine for INGRES Chatbot (Review 2)
-
-Formula:
-  new_extraction = current_extraction × (1 + pct_change / 100)
-  new_stage      = (new_extraction / annual_extractable) × 100
-
-CGWB Classification:
-  Safe          : stage ≤ 70%
-  Semi-Critical : 70% < stage ≤ 90%
-  Critical      : 90% < stage ≤ 100%
-  Over-Exploited: stage > 100%
-"""
 import math
 from typing import Dict, Any, Optional
 
 
-# ─── CGWB Thresholds ─────────────────────────────────────────────────────────
 CGWB_SAFE_THRESHOLD        = 70.0
 CGWB_SEMI_CRITICAL_THRESHOLD = 90.0
 CGWB_CRITICAL_THRESHOLD    = 100.0
 
 
 def classify_cgwb(stage: float) -> Dict[str, str]:
-    """
-    Classify groundwater extraction stage into CGWB category.
-
-    Returns:
-        { category: str, color: str, emoji: str, css_class: str }
-    """
     if stage <= CGWB_SAFE_THRESHOLD:
         return {'category': 'SAFE', 'color': '#10b981', 'emoji': '🟢', 'css_class': 'cgwb-safe'}
     elif stage <= CGWB_SEMI_CRITICAL_THRESHOLD:
@@ -43,17 +23,6 @@ def simulate_whatif(
     annual_extractable: float,
     pct_change: float,
 ) -> Dict[str, Any]:
-    """
-    Simulate the effect of changing groundwater extraction by pct_change%.
-
-    Args:
-        current_extraction  : Current GW extraction (ham) from DB
-        annual_extractable  : Annual extractable GW resource (ham) from DB
-        pct_change          : % change (negative = reduction, positive = increase)
-
-    Returns:
-        Full simulation result dict.
-    """
     if not math.isfinite(current_extraction) or current_extraction < 0:
         raise ValueError("gw_extraction must be a finite non-negative number")
     if not math.isfinite(annual_extractable) or annual_extractable <= 0:
@@ -61,7 +30,6 @@ def simulate_whatif(
     if not math.isfinite(pct_change) or pct_change < -100.0:
         raise ValueError("pct_change must be a finite number >= -100")
 
-    # Core calculation
     new_extraction = max(0.0, current_extraction * (1 + pct_change / 100))
 
     current_stage = (current_extraction / annual_extractable) * 100
@@ -70,14 +38,12 @@ def simulate_whatif(
     current_category = classify_cgwb(current_stage)
     new_category     = classify_cgwb(new_stage)
 
-    # How much reduction needed to drop below 100% (stop being Over-Exploited)
     reduction_to_non_over: Optional[float] = None
     if current_stage > CGWB_CRITICAL_THRESHOLD:
         reduction_to_non_over = round(
             (current_extraction - annual_extractable) / current_extraction * 100, 2
         )
 
-    # How much reduction needed to reach Safe (≤70%)
     reduction_to_safe: Optional[float] = None
     if current_stage > CGWB_SAFE_THRESHOLD:
         safe_extraction = CGWB_SAFE_THRESHOLD / 100 * annual_extractable
@@ -86,24 +52,18 @@ def simulate_whatif(
         )
 
     return {
-        # Raw values
         'current_extraction_ham':  round(current_extraction, 2),
         'new_extraction_ham':      round(new_extraction, 2),
         'annual_extractable_ham':  round(annual_extractable, 2),
-        # Stages
         'current_stage':  round(current_stage, 2),
         'new_stage':      round(new_stage, 2),
         'stage_change':   round(new_stage - current_stage, 2),
-        # Applied change
         'pct_change_applied': pct_change,
-        # Categories
         'current_category': current_category,
         'new_category':     new_category,
         'category_changed': current_category['category'] != new_category['category'],
-        # Guidance
         'reduction_needed_to_non_overexploited_pct': reduction_to_non_over,
         'reduction_needed_to_safe_pct':              reduction_to_safe,
-        # Chart data for frontend
         'chart_data': {
             'type': 'whatif_comparison',
             'data': [
@@ -137,7 +97,6 @@ def build_whatif_response(
     state: str,
     pct_change: float,
 ) -> str:
-    """Build a clear, human-readable explanation of the What-If simulation."""
     direction   = "reduction" if pct_change < 0 else "increase"
     abs_pct     = abs(pct_change)
     curr_cat    = result['current_category']
@@ -197,14 +156,6 @@ def calculate_official_cgwb_metrics(
     total_extractable_ham: Optional[float] = None,
     total_extraction_ham: Optional[float] = None,
 ) -> Dict[str, Any]:
-    """
-    Compute official CGWB Stage of Extraction and Safe-threshold targets using
-    freshwater Command + Non-Command (C + NC) zones, kept strictly separate from
-    total-extraction What-If simulations.
-
-    Official CGWB methodology excludes Poor Quality (PQ / saline) zones from the
-    overall Stage of Ground Water Extraction (%) denominator/numerator.
-    """
     extbl_c = extractable_c_ham or 0.0
     extbl_nc = extractable_nc_ham or 0.0
     extbl_pq = extractable_pq_ham or 0.0

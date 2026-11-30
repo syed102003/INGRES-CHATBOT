@@ -1,10 +1,6 @@
 import React from 'react';
 import CGWBBadge from './CGWBBadge';
 
-/**
- * DataCard — displays a groundwater data record card.
- * Now includes CGWB category badge, assessment year, and data source.
- */
 const DataCard = ({ data }) => {
   const extractionColor = () => {
     const s = data.extraction_stage;
@@ -68,7 +64,6 @@ const DataCard = ({ data }) => {
         )}
       </div>
 
-      {/* Footer: source + year */}
       {(data.assessment_year || data.data_source) && (
         <div className="card-footer">
           {data.data_source && (

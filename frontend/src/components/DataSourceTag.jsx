@@ -1,13 +1,5 @@
 import React from 'react';
 
-/**
- * DataSourceTag — displays source, assessment year, and data confidence tag.
- *
- * Props:
- *   assessmentYear: string   — e.g. "2022"
- *   dataSource:     string   — e.g. "INGRES / CGWB (GEC-2022)"
- *   dataConfidence: string   — e.g. "Latest Available Assessment"
- */
 const DataSourceTag = ({ assessmentYear, dataSource, dataConfidence }) => {
   if (!assessmentYear && !dataSource) return null;
 

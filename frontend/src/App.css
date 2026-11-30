@@ -1,15 +1,3 @@
-/* ═══════════════════════════════════════════════════════════════════════════
-   INGRES AI Assistant — Review 2 Stylesheet
-   Purple/blue theme preserved, extended with:
-     - Tab navigation
-     - Verification badges
-     - CGWB category badges
-     - Data source tags
-     - What-If panel
-     - Enhanced data cards
-     - Chart styles
-   ═══════════════════════════════════════════════════════════════════════════ */
-
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap');
 
 * {
@@ -39,7 +27,6 @@ body {
   font-size: 15px;
 }
 
-/* ─── Layout ────────────────────────────────────────────────────────────────── */
 .app-container {
   display: flex;
   height: 100vh;
@@ -53,7 +40,6 @@ body {
   overflow: hidden;
 }
 
-/* ─── Sidebar ────────────────────────────────────────────────────────────────── */
 .sidebar {
   width: 280px;
   background: white;
@@ -151,7 +137,6 @@ body {
   color: var(--primary);
 }
 
-/* ─── App Header ─────────────────────────────────────────────────────────────── */
 .app-header {
   background: rgba(255, 255, 255, 0.95);
   backdrop-filter: blur(10px);
@@ -202,7 +187,6 @@ body {
 .scope-badge    { background: rgba(102, 126, 234, 0.25); border: 1px solid rgba(255,255,255,0.4); }
 .whatif-badge   { background: rgba(245, 158, 11, 0.25); border: 1px solid rgba(245, 158, 11, 0.6); }
 
-/* ─── Tab Navigation ─────────────────────────────────────────────────────────── */
 .tab-nav {
   display: flex;
   background: white;
@@ -231,7 +215,6 @@ body {
   border-bottom-color: var(--primary);
 }
 
-/* ─── Tab Content ────────────────────────────────────────────────────────────── */
 .tab-content {
   flex: 1;
   overflow: hidden;
@@ -252,7 +235,6 @@ body {
 
 .diag-badge { background: rgba(16, 185, 129, 0.2); border: 1px solid rgba(255, 255, 255, 0.45); }
 
-/* ─── Chat Window ────────────────────────────────────────────────────────────── */
 .chat-window {
   flex: 1;
   display: flex;
@@ -271,7 +253,6 @@ body {
   background: linear-gradient(to bottom, #f9fafb, #ffffff);
 }
 
-/* ─── Message Bubbles ────────────────────────────────────────────────────────── */
 .message-bubble {
   display: flex;
   flex-direction: column;
@@ -320,7 +301,6 @@ body {
   margin-top: 5px;
 }
 
-/* ─── Message Badges (verification + CGWB) ───────────────────────────────────── */
 .message-badges {
   display: flex;
   align-items: center;
@@ -329,7 +309,6 @@ body {
   flex-wrap: wrap;
 }
 
-/* ─── Verification Badge ─────────────────────────────────────────────────────── */
 .verification-badge {
   display: inline-flex;
   align-items: center;
@@ -353,7 +332,6 @@ body {
   border: 1px solid rgba(245, 158, 11, 0.4);
 }
 
-/* ─── CGWB Badges ────────────────────────────────────────────────────────────── */
 .cgwb-badge {
   display: inline-flex;
   align-items: center;
@@ -404,7 +382,6 @@ body {
   border: 1px solid #d1d5db;
 }
 
-/* ─── Data Source Tag ────────────────────────────────────────────────────────── */
 .data-source-tag {
   display: flex;
   flex-wrap: wrap;
@@ -430,7 +407,6 @@ body {
   font-weight: 600;
 }
 
-/* ─── Data Cards ─────────────────────────────────────────────────────────────── */
 .data-cards {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
@@ -517,7 +493,6 @@ body {
   border-radius: 8px;
 }
 
-/* ─── Suggestions ────────────────────────────────────────────────────────────── */
 .suggestions {
   display: flex;
   flex-wrap: wrap;
@@ -552,7 +527,6 @@ body {
   transform: scale(1.04);
 }
 
-/* ─── Typing Indicator ───────────────────────────────────────────────────────── */
 .typing-indicator {
   display: flex;
   align-items: center;
@@ -585,7 +559,6 @@ body {
 
 .typing-text { font-size: 0.88rem; color: #6b7280; font-style: italic; }
 
-/* ─── Input Bar ──────────────────────────────────────────────────────────────── */
 .input-bar {
   display: flex;
   padding: 16px 20px;
@@ -628,7 +601,6 @@ body {
 
 .send-button:disabled { opacity: 0.5; cursor: not-allowed; }
 
-/* ─── Chart Styles ───────────────────────────────────────────────────────────── */
 .chart-container {
   margin-top: 18px;
   padding: 18px;
@@ -671,7 +643,6 @@ body {
 .tooltip-label { font-weight: 600; color: #374151; font-size: 0.85rem; }
 .tooltip-value { color: var(--primary); font-weight: 700; }
 
-/* ─── What-If Panel ──────────────────────────────────────────────────────────── */
 .whatif-container {
   flex: 1;
   overflow-y: auto;
@@ -836,7 +807,6 @@ body {
 
 @keyframes spin { to { transform: rotate(360deg); } }
 
-/* Current data preview */
 .current-data-preview {
   margin: 0 28px 20px;
   padding: 16px;
@@ -870,7 +840,6 @@ body {
 .preview-label { font-size: 0.75rem; color: #64748b; font-weight: 500; }
 .preview-value { font-size: 1.1rem; font-weight: 700; color: #0f172a; }
 
-/* Error */
 .whatif-error {
   margin: 0 28px 20px;
   padding: 14px 18px;
@@ -881,7 +850,6 @@ body {
   font-size: 0.9rem;
 }
 
-/* Results */
 .whatif-results {
   padding: 24px 28px;
 }
@@ -964,7 +932,6 @@ body {
   border-radius: 10px;
 }
 
-/* What-If chart */
 .whatif-chart {
   margin-top: 20px;
 }
@@ -976,7 +943,6 @@ body {
   margin-bottom: 12px;
 }
 
-/* Guidance */
 .whatif-guidance {
   margin-top: 20px;
   display: flex;
@@ -1023,7 +989,6 @@ body {
 
 .reset-btn:hover { background: #e5e7eb; }
 
-/* Instructions */
 .whatif-instructions {
   padding: 24px 28px;
   color: #374151;
@@ -1071,13 +1036,11 @@ body {
   font-weight: 600;
 }
 
-/* ─── Scrollbar ──────────────────────────────────────────────────────────────── */
 ::-webkit-scrollbar { width: 7px; height: 7px; }
 ::-webkit-scrollbar-track { background: #f1f1f1; }
 ::-webkit-scrollbar-thumb { background: var(--primary); border-radius: 4px; }
 ::-webkit-scrollbar-thumb:hover { background: var(--secondary); }
 
-/* ─── Responsive ─────────────────────────────────────────────────────────────── */
 @media (max-width: 768px) {
   .sidebar {
     position: absolute;
@@ -1106,7 +1069,6 @@ body {
   .data-gaps-grid { grid-template-columns: 1fr; }
 }
 
-/* ─── Diagnostics & Multi-Sector What-If Styles ──────────────────────────────── */
 .diagnostic-panel {
   max-width: 1080px;
   margin: 0 auto;
@@ -1389,7 +1351,6 @@ body {
 .safe-yes { background: #d1fae5; color: #065f46; }
 .safe-no  { background: #fee2e2; color: #991b1b; }
 
-/* Multi-sector section in WhatIfPanel */
 .multisector-section {
   margin: 20px 28px 28px;
   padding: 20px;

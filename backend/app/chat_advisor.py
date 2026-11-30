@@ -1,19 +1,8 @@
-"""
-chat_advisor.py — Grounded Agricultural, Irrigation & Groundwater Advisory Engine
-
-Provides context-aware, scientifically honest responses using:
-  1. Verified INGRES / CGWB 2024-2025 assessment data
-  2. Derived calculations (official C + NC stage, sectoral shares, Safe gap)
-  3. General qualitative agricultural reference profiles (never presented as local verified facts)
-  4. Explicit disclosure of missing local data (soil, farm yield, piezometer trends, MI Census)
-"""
-
 from typing import Any, Dict, List, Optional, Tuple
 from .models import GroundwaterData
 from .whatif import CGWB_SAFE_THRESHOLD, calculate_official_cgwb_metrics, classify_cgwb
 
 
-# Qualitative agronomic profiles (general agricultural knowledge, NOT district-verified data)
 CROP_PROFILES: Dict[str, Dict[str, str]] = {
     "mango": {
         "display_name": "Mango",
@@ -131,7 +120,6 @@ CROP_PROFILES: Dict[str, Dict[str, str]] = {
 
 
 def _district_snapshot(record: GroundwaterData) -> Dict[str, Any]:
-    """Compute official C+NC metrics and sector shares for a single district record."""
     official = calculate_official_cgwb_metrics(
         extractable_c_ham=record.extractable_c_ham,
         extractable_nc_ham=record.extractable_nc_ham,
@@ -241,10 +229,6 @@ def build_agricultural_suitability_response(
     state_name: Optional[str],
     state_stats: Optional[Dict[str, Any]],
 ) -> Dict[str, Any]:
-    """
-    Build a grounded, evidence-separated agricultural suitability answer.
-    Asks for clarification if no location is known in current query or context.
-    """
     crop_key = (crop or "").lower().strip()
     profile = CROP_PROFILES.get(crop_key)
     crop_display = profile["display_name"] if profile else (crop_key.title() if crop_key else "this crop")
@@ -283,7 +267,6 @@ def build_agricultural_suitability_response(
         lines.append("**1. Verified INGRES / CGWB Groundwater Data (District Level)**")
         lines.extend(_format_district_gw_bullets(district_record, snap))
 
-        # Derived resource implication
         lines.append("\n**2. What the Groundwater Data Indicates (Derived)**")
         if stage is None:
             lines.append("- Extraction stage data is missing in the dataset for this district, so groundwater headroom cannot be quantified.")
@@ -318,7 +301,6 @@ def build_agricultural_suitability_response(
             f"- State-wide averages mask large district-to-district variation; specify a district in {loc_label} for district-level extraction and rainfall figures."
         )
 
-    # 3. General Agricultural Knowledge
     lines.append("\n**3. General Agricultural Context (Not District-Verified Data)**")
     if profile:
         lines.append(f"- **Crop Water Demand:** {profile['water_demand_label']}")
@@ -330,13 +312,11 @@ def build_agricultural_suitability_response(
             f"- Crop-specific agronomic parameters for **{crop_display}** are not in INGRES. Evaluate its seasonal water demand, rooting depth, and drainage sensitivity before planting."
         )
 
-    # 4. Missing data & local verification
     lines.append("\n**4. Information Unavailable in INGRES (Verify Locally)**")
     lines.append(
         "- **Soil type, depth, pH & drainage**, **water quality (salinity/fluoride)**, **local borewell depth / piezometer trends**, **seasonal rainfall distribution**, and **sub-district (taluk/block) stress pockets** are not available in this dataset."
     )
 
-    # 5. Qualified Practical Conclusion
     lines.append("\n**5. Qualified Conclusion**")
     if district_record and stage is not None:
         tier = profile["water_demand_tier"] if profile else "unknown"
@@ -382,7 +362,6 @@ def build_crop_water_requirements_response(
     crop: Optional[str],
     district_record: Optional[GroundwaterData],
 ) -> Dict[str, Any]:
-    """Answer questions about low-water crops or specific crop water requirements."""
     extra_allowed: List[float] = []
     cgwb_cat = None
     lines: List[str] = ["🌾 **Crop Water Requirements & Lower-Water Alternatives**\n"]
@@ -432,7 +411,6 @@ def build_irrigation_impact_response(
     state_name: Optional[str],
     state_stats: Optional[Dict[str, Any]],
 ) -> Dict[str, Any]:
-    """Explain how increasing or modifying irrigation affects groundwater pressure."""
     lines: List[str] = ["🚿 **Irrigation Pressure & Groundwater Impact**\n"]
     extra_allowed: List[float] = []
     cgwb_cat = None
@@ -490,7 +468,6 @@ def build_sustainability_response(
     state_stats: Optional[Dict[str, Any]],
     crop: Optional[str] = None,
 ) -> Dict[str, Any]:
-    """Assess groundwater sustainability honestly without claiming farm-level proof."""
     if not district_record and not state_stats:
         return {
             "response": (
@@ -553,7 +530,6 @@ def build_trends_causes_response(
     state_name: Optional[str],
     state_stats: Optional[Dict[str, Any]],
 ) -> Dict[str, Any]:
-    """Explain observed sectoral extraction drivers and missing multi-year trend data."""
     if not district_record and not state_stats:
         return {
             "response": (
@@ -600,7 +576,6 @@ def build_trends_causes_response(
 
 
 def build_general_groundwater_response(assessment_year: str) -> Dict[str, Any]:
-    """Answer general conceptual groundwater questions without fabricating location data."""
     msg = (
         "💧 **INGRES / CGWB Groundwater Assessment Guide**\n\n"
         "The Central Ground Water Board (CGWB) classifies areas using the **Stage of Groundwater Extraction (%)** "

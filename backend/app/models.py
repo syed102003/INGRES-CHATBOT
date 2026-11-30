@@ -18,7 +18,6 @@ class GroundwaterData(Base):
     stage_of_gw_extraction = Column(Float)
     net_gw_availability = Column(Float)
 
-    # Verified area, recharge-source, sectoral-extraction, environmental-flow & aquifer fields
     recharge_worthy_area_ha = Column(Float)
     hilly_area_ha = Column(Float)
     recharge_rainfall_ham = Column(Float)
@@ -47,7 +46,6 @@ class GroundwaterData(Base):
     total_gw_availability_fresh_ham = Column(Float)
     total_gw_availability_saline_ham = Column(Float)
 
-    # Official CGWB C (Command) / NC (Non-Command) / PQ (Poor Quality) breakdown
     extractable_c_ham = Column(Float)
     extractable_nc_ham = Column(Float)
     extractable_pq_ham = Column(Float)

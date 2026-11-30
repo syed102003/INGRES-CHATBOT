@@ -1,7 +1,3 @@
-"""
-Groundwater Diagnostic & Recommendation Module for INGRES_UPD.
-"""
-
 from .engine import run_diagnostic
 from .schemas import (
     DiagnosticRequest,

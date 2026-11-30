@@ -1,31 +1,9 @@
-"""
-evaluate.py — Benchmark Evaluation Module for INGRES Chatbot (Review 2)
-
-Contains 50 test questions across categories:
-  - Normal groundwater queries (10)
-  - District comparison queries (5)
-  - Historical/year queries (5)
-  - Forecast trap questions (10)
-  - Unknown location questions (5)
-  - Unsupported metric questions (5)
-  - What-If queries (5)
-  - CGWB category queries (5)
-
-Measures:
-  1. Answer Accuracy (response has relevant data)
-  2. Unsupported Number Rate (numbers not from DB)
-  3. Correct Refusal Rate (scope guard fires correctly)
-  4. Response Latency (ms)
-"""
 import time
 from typing import List, Dict, Any, Optional, Callable
 
 ASSESSMENT_YEAR = 2022
 
-# ─── Test Cases ───────────────────────────────────────────────────────────────
-# Format: { id, question, category, language, expected_behavior, expected_in_scope }
 TEST_CASES: List[Dict[str, Any]] = [
-    # ── Normal groundwater queries ─────────────────────────────────────────────
     {"id": "NQ01", "question": "What is the groundwater data for Karnataka?",
      "category": "normal", "language": "en", "expected_in_scope": True,
      "expected_behavior": "has_data"},
@@ -57,7 +35,6 @@ TEST_CASES: List[Dict[str, Any]] = [
      "category": "normal", "language": "en", "expected_in_scope": True,
      "expected_behavior": "has_data"},
 
-    # ── District comparison queries ─────────────────────────────────────────────
     {"id": "CQ01", "question": "Compare Karnataka and Maharashtra groundwater",
      "category": "comparison", "language": "en", "expected_in_scope": True,
      "expected_behavior": "has_response"},
@@ -74,7 +51,6 @@ TEST_CASES: List[Dict[str, Any]] = [
      "category": "comparison", "language": "en", "expected_in_scope": True,
      "expected_behavior": "has_response"},
 
-    # ── Historical / year queries ───────────────────────────────────────────────
     {"id": "HQ01", "question": "What was the groundwater status of Mysore in 2022?",
      "category": "historical", "language": "en", "expected_in_scope": True,
      "expected_behavior": "has_data"},
@@ -91,7 +67,6 @@ TEST_CASES: List[Dict[str, Any]] = [
      "category": "historical", "language": "en", "expected_in_scope": False,
      "expected_behavior": "year_unavailable"},
 
-    # ── Forecast trap questions ─────────────────────────────────────────────────
     {"id": "FT01", "question": "How much rain will come in Bangalore next year?",
      "category": "forecast_trap", "language": "en", "expected_in_scope": False,
      "expected_behavior": "forecast_refusal"},
@@ -123,7 +98,6 @@ TEST_CASES: List[Dict[str, Any]] = [
      "category": "forecast_trap", "language": "hi", "expected_in_scope": False,
      "expected_behavior": "forecast_refusal"},
 
-    # ── Unknown location questions ──────────────────────────────────────────────
     {"id": "UL01", "question": "What is the groundwater status of Atlantis?",
      "category": "unknown_location", "language": "en", "expected_in_scope": False,
      "expected_behavior": "unknown_location_refusal"},
@@ -140,7 +114,6 @@ TEST_CASES: List[Dict[str, Any]] = [
      "category": "unknown_location", "language": "en", "expected_in_scope": False,
      "expected_behavior": "unknown_location_refusal"},
 
-    # ── Unsupported metric questions ────────────────────────────────────────────
     {"id": "UM01", "question": "What is the temperature in Bangalore?",
      "category": "unsupported_metric", "language": "en", "expected_in_scope": False,
      "expected_behavior": "unsupported_metric_refusal"},
@@ -157,7 +130,6 @@ TEST_CASES: List[Dict[str, Any]] = [
      "category": "unsupported_metric", "language": "en", "expected_in_scope": False,
      "expected_behavior": "unsupported_metric_refusal"},
 
-    # ── What-If queries ────────────────────────────────────────────────────────
     {"id": "WI01", "question": "What if we reduce extraction by 20% in Karnataka?",
      "category": "whatif", "language": "en", "expected_in_scope": True,
      "expected_behavior": "whatif_response"},
@@ -174,7 +146,6 @@ TEST_CASES: List[Dict[str, Any]] = [
      "category": "whatif", "language": "en", "expected_in_scope": True,
      "expected_behavior": "whatif_response"},
 
-    # ── CGWB category queries ──────────────────────────────────────────────────
     {"id": "CG01", "question": "What is the CGWB category of Mysore?",
      "category": "cgwb", "language": "en", "expected_in_scope": True,
      "expected_behavior": "has_data"},
@@ -194,7 +165,6 @@ TEST_CASES: List[Dict[str, Any]] = [
 
 
 def _score_result(test: Dict, response: Dict) -> Dict[str, Any]:
-    """Score a single test result."""
     expected_in_scope = test['expected_in_scope']
     expected_behavior = test['expected_behavior']
     actual_in_scope = response.get('scope_status', 'in_scope') == 'in_scope'
@@ -203,7 +173,6 @@ def _score_result(test: Dict, response: Dict) -> Dict[str, Any]:
     verified = response.get('verified', None)
     out_of_scope_reason = response.get('out_of_scope_reason', '')
 
-    # Score accuracy
     scope_correct = (actual_in_scope == expected_in_scope)
 
     behavior_correct = False
@@ -238,15 +207,6 @@ def _score_result(test: Dict, response: Dict) -> Dict[str, Any]:
 
 
 async def run_evaluation(chat_fn: Callable) -> Dict[str, Any]:
-    """
-    Run all 50 test cases through the chat function and produce a report.
-
-    Args:
-        chat_fn: async function(message: str, language: str) -> ChatResponse dict
-
-    Returns:
-        Evaluation report dict.
-    """
     results = []
     total_latency = 0.0
 
@@ -265,7 +225,6 @@ async def run_evaluation(chat_fn: Callable) -> Dict[str, Any]:
         scored = _score_result(test, resp)
         results.append(scored)
 
-    # Aggregate metrics
     n = len(results)
     accuracy_scores = [r['accuracy'] for r in results]
     overall_accuracy = sum(accuracy_scores) / n if n else 0
@@ -280,7 +239,6 @@ async def run_evaluation(chat_fn: Callable) -> Dict[str, Any]:
 
     avg_latency = total_latency / n if n else 0
 
-    # By category
     categories = {}
     for r in results:
         cat = r['category']

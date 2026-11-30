@@ -6,7 +6,6 @@ Write-Host ""
 $rootDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 Set-Location $rootDir
 
-# Check frontend node_modules
 if (-not (Test-Path "$rootDir\frontend\node_modules")) {
     Write-Host "[INFO] Installing frontend dependencies (one-time setup)..." -ForegroundColor Yellow
     Set-Location "$rootDir\frontend"

@@ -14,10 +14,6 @@ const PRESET_SCENARIOS = [
   { name: 'Scenario C: Irr -20% + Ind -10% + Dom -5%', irrigation_pct_change: -20, domestic_pct_change: -5, industrial_pct_change: -10 },
 ];
 
-/**
- * WhatIfPanel — What-If Analysis simulator supporting both uniform total-extraction
- * simulation (/whatif) and sector-wise multi-scenario comparison (/whatif/scenarios).
- */
 const WhatIfPanel = ({ externalTarget, onOpenDiagnostics }) => {
   const [states, setStates]           = useState([]);
   const [districts, setDistricts]     = useState([]);
@@ -31,7 +27,6 @@ const WhatIfPanel = ({ externalTarget, onOpenDiagnostics }) => {
   const [error, setError]              = useState('');
   const [loadingDistricts, setLoadingDistricts] = useState(false);
 
-  // Sector-wise multi-scenario controls
   const [irrPct, setIrrPct]             = useState(-20);
   const [domPct, setDomPct]             = useState(-10);
   const [indPct, setIndPct]             = useState(0);
@@ -41,14 +36,12 @@ const WhatIfPanel = ({ externalTarget, onOpenDiagnostics }) => {
   const [multiLoading, setMultiLoading] = useState(false);
   const [multiError, setMultiError]     = useState('');
 
-  // Fetch states on mount
   useEffect(() => {
     axios.get(`${API_URL}/states`)
       .then(r => setStates(r.data))
       .catch(() => setError('Could not load states.'));
   }, []);
 
-  // Fetch districts when state changes
   useEffect(() => {
     if (!selectedState) { setDistricts([]); return; }
     setLoadingDistricts(true);
@@ -61,7 +54,6 @@ const WhatIfPanel = ({ externalTarget, onOpenDiagnostics }) => {
       .catch(() => { setError('Could not load districts.'); setLoadingDistricts(false); });
   }, [selectedState]);
 
-  // Accept handoff from DiagnosticPanel
   useEffect(() => {
     if (externalTarget && externalTarget.state && externalTarget.district) {
       setSelectedState(externalTarget.state);
@@ -79,7 +71,6 @@ const WhatIfPanel = ({ externalTarget, onOpenDiagnostics }) => {
     }
   }, [pendingDistrict, districts]);
 
-  // Fetch current district data when district changes
   useEffect(() => {
     if (!selectedState || !selectedDistrict) { setCurrentData(null); return; }
     axios.get(`${API_URL}/data/${encodeURIComponent(selectedState)}`)
@@ -178,15 +169,12 @@ const WhatIfPanel = ({ externalTarget, onOpenDiagnostics }) => {
 
   return (
     <div className="whatif-panel">
-      {/* Header */}
       <div className="whatif-header">
         <h2>🔬 What-If Analysis</h2>
         <p>Simulate the effect of changing groundwater extraction on stage and CGWB category.</p>
       </div>
 
-      {/* Controls */}
       <div className="whatif-controls">
-        {/* State Selector */}
         <div className="control-group">
           <label className="control-label">📍 State</label>
           <select
@@ -201,7 +189,6 @@ const WhatIfPanel = ({ externalTarget, onOpenDiagnostics }) => {
           </select>
         </div>
 
-        {/* District Selector */}
         <div className="control-group">
           <label className="control-label">🏘️ District</label>
           <select
@@ -218,7 +205,6 @@ const WhatIfPanel = ({ externalTarget, onOpenDiagnostics }) => {
           {loadingDistricts && <span className="loading-hint">Loading...</span>}
         </div>
 
-        {/* Percentage Change Slider */}
         <div className="control-group full-width">
           <label className="control-label">
             🔧 Extraction Change: <strong>{formatPctLabel(pctChange)}</strong>
@@ -252,7 +238,6 @@ const WhatIfPanel = ({ externalTarget, onOpenDiagnostics }) => {
           </div>
         </div>
 
-        {/* Calculate Button */}
         <button
           className="calculate-btn"
           onClick={handleCalculate}
@@ -266,7 +251,6 @@ const WhatIfPanel = ({ externalTarget, onOpenDiagnostics }) => {
         </button>
       </div>
 
-      {/* Current Data Preview */}
       {currentData && (
         <div className="current-data-preview">
           <div className="preview-header-row">
@@ -304,17 +288,14 @@ const WhatIfPanel = ({ externalTarget, onOpenDiagnostics }) => {
         </div>
       )}
 
-      {/* Error */}
       {error && (
         <div className="whatif-error">⚠️ {error}</div>
       )}
 
-      {/* Results */}
       {result && (
         <div className="whatif-results">
           <h3>📋 Simulation Results</h3>
 
-          {/* Before / After Cards */}
           <div className="result-cards">
             <div className="result-card current-card">
               <div className="result-card-title">📊 Current State</div>
@@ -345,7 +326,6 @@ const WhatIfPanel = ({ externalTarget, onOpenDiagnostics }) => {
             </div>
           </div>
 
-          {/* Bar Chart Comparison */}
           <div className="whatif-chart">
             <h4>📊 Stage Comparison</h4>
             <ResponsiveContainer width="100%" height={260}>
@@ -372,7 +352,6 @@ const WhatIfPanel = ({ externalTarget, onOpenDiagnostics }) => {
             </ResponsiveContainer>
           </div>
 
-          {/* Guidance Text */}
           <div className="whatif-guidance">
             {result.result.reduction_needed_to_non_overexploited_pct != null && (
               <div className="guidance-item warning">
@@ -395,14 +374,12 @@ const WhatIfPanel = ({ externalTarget, onOpenDiagnostics }) => {
             </div>
           </div>
 
-          {/* Reset Button */}
           <button className="reset-btn" onClick={() => { setResult(null); setError(''); }}>
             🔄 Reset Uniform Simulation
           </button>
         </div>
       )}
 
-      {/* Multi-Sector Intervention & Scenario Comparison */}
       {selectedState && selectedDistrict && (
         <div className="multisector-section">
           <div className="multisector-header">
@@ -470,7 +447,6 @@ const WhatIfPanel = ({ externalTarget, onOpenDiagnostics }) => {
             </button>
           </div>
 
-          {/* Active Scenario Queue */}
           <div className="scenario-queue">
             {scenarioQueue.map((sc, idx) => (
               <div key={idx} className="scenario-chip">
@@ -581,7 +557,6 @@ const WhatIfPanel = ({ externalTarget, onOpenDiagnostics }) => {
         </div>
       )}
 
-      {/* Instructions (shown when nothing is selected) */}
       {!currentData && !result && !loading && (
         <div className="whatif-instructions">
           <h4>How to use What-If Analysis</h4>

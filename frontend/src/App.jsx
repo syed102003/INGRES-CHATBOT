@@ -12,7 +12,7 @@ function App() {
   const [language, setLanguage]                 = useState('en');
   const [states, setStates]                     = useState([]);
   const [selectedState, setSelectedState]       = useState(null);
-  const [activeTab, setActiveTab]               = useState('chat'); // 'chat' | 'whatif' | 'diagnostics'
+  const [activeTab, setActiveTab]               = useState('chat');
   const [diagnosticTarget, setDiagnosticTarget] = useState(null);
   const [whatIfTarget, setWhatIfTarget]         = useState(null);
 
@@ -40,14 +40,13 @@ function App() {
         setLanguage={setLanguage}
         onStateSelect={(state) => {
           setSelectedState(state);
-          setActiveTab('chat');   // switch to chat when a state is selected
+          setActiveTab('chat');
         }}
         activeTab={activeTab}
         setActiveTab={setActiveTab}
       />
 
       <div className="main-content">
-        {/* Header */}
         <header className="app-header">
           <div className="header-gradient">
             <div className="header-inner">
@@ -64,7 +63,6 @@ function App() {
             </div>
           </div>
 
-          {/* Tab Navigation */}
           <nav className="tab-nav">
             <button
               id="tab-chat"
@@ -90,7 +88,6 @@ function App() {
           </nav>
         </header>
 
-        {/* Tab Content (keep panes mounted to preserve state across tab switches) */}
         <div className="tab-content">
           <div className={`tab-pane ${activeTab === 'chat' ? 'active' : 'hidden'}`}>
             <ChatWindow
